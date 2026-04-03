@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bot Health — Cryptohopper Mockup</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --sidebar-w:200px;
+  --topbar-h:50px;
+  --tabs-h:42px;
+  --bar-h:44px;
+  --panel-w:300px;
+  --dark:#1B2B3A;
+  --dark2:#253647;
+  --accent:#00C49A;
+  --accent-hover:#00a882;
+  --text:#333;
+  --text-light:#666;
+  --text-muted:#999;
+  --border:#e2e8f0;
+  --bg:#F5F7FA;
+  --white:#fff;
+  --critical:#EF4444;
+  --critical-bg:#FEF2F2;
+  --critical-border:#FECACA;
+  --warning:#F59E0B;
+  --warning-bg:#FFFBEB;
+  --warning-border:#FDE68A;
+  --suggestion:#3B82F6;
+  --suggestion-bg:#EFF6FF;
+  --suggestion-border:#BFDBFE;
+  --healthy:#10B981;
+  --healthy-bg:#F0FDF4;
+  --healthy-border:#A7F3D0;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+
+/* STATE SWITCHER */
+.state-switcher{position:fixed;top:0;left:0;right:0;height:40px;background:#0f172a;display:flex;align-items:center;justify-content:center;gap:8px;z-index:1000;padding:0 16px}
+.state-switcher span{color:#94a3b8;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-right:8px}
+.state-btn{padding:5px 14px;border-radius:20px;border:2px solid transparent;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s}
+.state-btn[data-state=critical]{background:var(--critical);color:#fff}
+.state-btn[data-state=warning]{background:var(--warning);color:#fff}
+.state-btn[data-state=suggestion]{background:var(--suggestion);color:#fff}
+.state-btn[data-state=healthy]{background:var(--healthy);color:#fff}
+.state-btn.active{box-shadow:0 0 0 2px #fff}
+.state-btn:hover{opacity:.9}
+.action-btn{padding:5px 14px;border-radius:20px;border:1px solid #475569;background:transparent;color:#94a3b8;font-size:12px;cursor:pointer;transition:all .2s}
+.action-btn:hover{background:#1e293b;color:#fff}
+
+/* LAYOUT */
+.app{margin-top:40px}
+.sidebar{position:fixed;top:40px;left:0;width:var(--sidebar-w);height:calc(100vh - 40px);background:var(--dark);overflow-y:auto;z-index:50}
+.main{margin-left:var(--sidebar-w)}
+
+/* SIDEBAR */
+.sidebar-bot{padding:14px 16px;background:var(--accent);display:flex;align-items:center;gap:10px;cursor:pointer}
+.sidebar-bot .bot-dot{width:10px;height:10px;border-radius:50%;border:2px solid rgba(255,255,255,.5);flex-shrink:0;transition:background .3s,border-color .3s}
+.sidebar-bot .bot-name{color:#fff;font-size:14px;font-weight:600}
+.sidebar-nav{padding:8px 0}
+.sidebar-item{display:flex;align-items:center;gap:10px;padding:10px 16px;color:#8899a8;font-size:13px;cursor:pointer;transition:background .15s}
+.sidebar-item:hover{background:rgba(255,255,255,.05);color:#b0bec5}
+.sidebar-item svg{width:18px;height:18px;opacity:.6}
+.sidebar-item .caret{margin-left:auto;font-size:10px}
+.sidebar-divider{border-top:1px solid rgba(255,255,255,.08);margin:4px 16px}
+
+/* TOPBAR */
+.topbar{height:var(--topbar-h);background:var(--dark);display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid rgba(255,255,255,.1)}
+.topbar-left{display:flex;align-items:center;gap:8px}
+.topbar-left .hamburger{color:#8899a8;font-size:18px;cursor:pointer}
+.topbar-logo{color:#fff;font-size:15px;font-weight:700;letter-spacing:2px}
+.topbar-logo span{color:var(--accent)}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.topbar-right .badge{padding:3px 10px;border-radius:3px;font-size:11px;font-weight:600}
+.topbar-right .badge.lifetime{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff}
+
+/* TABS */
+.tabs{height:var(--tabs-h);background:var(--white);display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--border);gap:0}
+.tab{padding:0 16px;height:100%;display:flex;align-items:center;font-size:13px;color:var(--text-light);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;gap:6px}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.tab .tab-dot{width:8px;height:8px;border-radius:50%;transition:background .3s}
+
+/* HEALTH BAR */
+.health-bar{height:var(--bar-h);display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--border);border-left:4px solid transparent;transition:all .3s ease;cursor:pointer;position:relative}
+.health-bar .bar-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;transition:background .3s}
+.health-bar .bar-label{font-size:13px;font-weight:600;margin-left:10px;color:var(--text);transition:color .3s}
+.health-bar .bar-status{font-size:13px;color:var(--text-light);margin-left:6px;transition:color .3s}
+.health-bar .bar-view{margin-left:auto;font-size:12px;color:var(--accent);font-weight:500;text-decoration:none;transition:opacity .15s}
+.health-bar .bar-view:hover{text-decoration:underline}
+.health-bar[data-severity=critical]{background:var(--critical-bg);border-left-color:var(--critical)}
+.health-bar[data-severity=warning]{background:var(--warning-bg);border-left-color:var(--warning)}
+.health-bar[data-severity=suggestion]{background:var(--suggestion-bg);border-left-color:var(--suggestion)}
+.health-bar[data-severity=healthy]{background:var(--healthy-bg);border-left-color:var(--healthy)}
+
+/* DASHBOARD CONTENT */
+.dashboard{padding:20px;display:grid;grid-template-columns:1fr 320px;gap:20px}
+.card{background:var(--white);border-radius:6px;border:1px solid var(--border);overflow:hidden}
+.card-header{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+.card-header h3{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text)}
+.card-header .card-actions{display:flex;gap:8px}
+.card-header .card-actions span{color:var(--text-muted);cursor:pointer;font-size:14px}
+.card-body{padding:16px}
+.card-body.empty{color:var(--text-muted);font-size:13px;font-style:italic}
+
+/* TABLE */
+.positions-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);padding:0 16px}
+.positions-tab{padding:10px 14px;font-size:13px;color:var(--text-light);cursor:pointer;border-bottom:2px solid transparent}
+.positions-tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.table-header{display:grid;grid-template-columns:40px 40px 1fr 1fr 1fr 1fr 1fr 1fr;padding:10px 16px;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--text-muted);letter-spacing:.3px;border-bottom:1px solid var(--border)}
+.table-empty{padding:20px 16px;text-align:center;color:var(--text-muted);font-size:13px}
+
+/* SUMMARY */
+.summary-title{text-align:center;font-size:18px;font-weight:700;padding:20px 16px 8px}
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding:16px}
+.summary-grid .sg-label{font-size:11px;color:var(--text-muted);text-transform:uppercase}
+.summary-grid .sg-value{font-size:16px;font-weight:700;margin-top:2px}
+.sg-value.green{color:var(--accent)}
+
+/* ACTIVITY / STATS CARDS */
+.stat-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.stat-row:last-child{border-bottom:none}
+.stat-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.stat-label{font-size:10px;text-transform:uppercase;color:var(--text-muted);letter-spacing:.3px}
+.stat-value{font-size:14px;font-weight:700;color:var(--critical)}
+.stat-value.teal{color:var(--accent)}
+.stat-sub{font-size:11px;color:var(--text-muted);margin-top:2px}
+.stat-links{font-size:11px;color:var(--accent);margin-top:4px}
+.stat-links a{color:var(--accent);text-decoration:none;margin-right:8px}
+
+/* SLIDE-IN PANEL */
+.panel-overlay{position:fixed;top:40px;left:0;right:0;bottom:0;background:rgba(0,0,0,.25);z-index:100;opacity:0;pointer-events:none;transition:opacity .3s}
+.panel-overlay.open{opacity:1;pointer-events:all}
+.panel{position:fixed;top:40px;right:0;width:var(--panel-w);height:calc(100vh - 40px);background:var(--white);z-index:101;transform:translateX(100%);transition:transform .3s ease;display:flex;flex-direction:column;box-shadow:-4px 0 20px rgba(0,0,0,.1)}
+.panel.open{transform:translateX(0)}
+
+/* PANEL HEADER */
+.panel-header{padding:16px;display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--border);transition:background .3s;flex-shrink:0}
+.panel-header[data-severity=critical]{background:var(--critical-bg)}
+.panel-header[data-severity=warning]{background:var(--warning-bg)}
+.panel-header[data-severity=suggestion]{background:var(--suggestion-bg)}
+.panel-header[data-severity=healthy]{background:var(--healthy-bg)}
+.panel-header-left{display:flex;flex-direction:column;gap:6px}
+.panel-bot-name{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px}
+.panel-status{display:flex;align-items:center;gap:8px}
+.panel-status .p-dot{width:10px;height:10px;border-radius:50%}
+.panel-status .p-label{font-size:14px;font-weight:700}
+.panel-close{background:none;border:none;font-size:20px;color:var(--text-muted);cursor:pointer;padding:0;line-height:1}
+.panel-close:hover{color:var(--text)}
+
+/* PANEL SUMMARY */
+.panel-summary{padding:14px 16px;font-size:12.5px;color:var(--text-light);line-height:1.5;border-bottom:1px solid var(--border);flex-shrink:0}
+
+/* PANEL SECTIONS */
+.panel-scroll{flex:1;overflow-y:auto;padding-bottom:16px}
+.panel-section{padding:0}
+.panel-section-header{padding:10px 16px 6px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);position:sticky;top:0;background:var(--white);z-index:2}
+.issue-card{padding:12px 16px;border-bottom:1px solid var(--border);transition:all .2s;animation:fadeIn .3s ease}
+.issue-card.dismissing{opacity:0;max-height:0;padding:0 16px;overflow:hidden;transition:all .3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.issue-top{display:flex;align-items:flex-start;gap:8px}
+.issue-dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.issue-dot.critical{background:var(--critical)}
+.issue-dot.warning{background:var(--warning)}
+.issue-dot.suggestion{background:var(--suggestion)}
+.issue-title{font-size:13px;font-weight:600;color:var(--text);line-height:1.3}
+.issue-desc{font-size:12px;color:var(--text-light);line-height:1.5;margin:6px 0 0 16px}
+.issue-actions{display:flex;align-items:center;gap:8px;margin:8px 0 0 16px;flex-wrap:wrap}
+.issue-btn{padding:4px 12px;border-radius:14px;font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;border:none;white-space:nowrap}
+.issue-btn.primary{background:var(--accent);color:#fff}
+.issue-btn.primary:hover{background:var(--accent-hover)}
+.issue-btn.secondary{background:transparent;border:1px solid var(--border);color:var(--text-light)}
+.issue-btn.secondary:hover{border-color:var(--text-muted);color:var(--text)}
+.issue-btn.inline-fix{background:#dcfce7;color:#166534}
+.issue-btn.inline-fix:hover{background:#bbf7d0}
+.dismiss-link{font-size:11px;color:var(--text-muted);cursor:pointer;text-decoration:underline;text-underline-offset:2px;transition:color .15s}
+.dismiss-link:hover{color:var(--text-light)}
+
+/* PANEL FOOTER */
+.panel-footer{border-top:1px solid var(--border);flex-shrink:0}
+.ignored-toggle{padding:10px 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:11px;color:var(--text-muted);transition:background .15s}
+.ignored-toggle:hover{background:#f8fafc}
+.ignored-toggle .caret{transition:transform .2s}
+.ignored-toggle.open .caret{transform:rotate(180deg)}
+.ignored-section{max-height:0;overflow:hidden;transition:max-height .3s ease}
+.ignored-section.open{max-height:300px;overflow-y:auto}
+.ignored-card{padding:8px 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);font-size:11px;color:var(--text-muted)}
+.ignored-card .restore-btn{color:var(--accent);cursor:pointer;font-weight:500}
+.ignored-card .restore-btn:hover{text-decoration:underline}
+.panel-timestamp{padding:8px 16px;font-size:10px;color:var(--text-muted);text-align:center;border-top:1px solid var(--border)}
+
+/* HEALTHY STATE */
+.healthy-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;text-align:center}
+.healthy-icon{width:64px;height:64px;border-radius:50%;background:var(--healthy-bg);display:flex;align-items:center;justify-content:center;font-size:32px;margin-bottom:16px}
+.healthy-title{font-size:16px;font-weight:700;color:var(--text);margin-bottom:6px}
+.healthy-sub{font-size:13px;color:var(--text-light)}
+
+/* FIRST TRADE BANNER */
+.first-trade-banner{padding:10px 16px;background:linear-gradient(135deg,#FEF2F2,#FFF7ED);border-bottom:1px solid var(--critical-border);display:flex;align-items:center;gap:8px}
+.first-trade-banner .ftb-icon{font-size:16px}
+.first-trade-banner .ftb-text{font-size:12px;font-weight:600;color:var(--critical)}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:#1e293b;color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;z-index:200;opacity:0;transition:all .4s ease;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<!-- STATE SWITCHER -->
+<div class="state-switcher">
+  <span>Bot Health State:</span>
+  <button class="state-btn active" data-state="critical" onclick="switchState('critical')">Critical</button>
+  <button class="state-btn" data-state="warning" onclick="switchState('warning')">Warning</button>
+  <button class="state-btn" data-state="suggestion" onclick="switchState('suggestion')">Suggestion</button>
+  <button class="state-btn" data-state="healthy" onclick="switchState('healthy')">Healthy</button>
+  <div style="width:1px;height:20px;background:#334155;margin:0 8px"></div>
+  <button class="action-btn" onclick="togglePanel()">Toggle Panel</button>
+  <button class="action-btn" onclick="simulateSave()">Simulate Config Save</button>
+</div>
+
+<div class="app">
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-bot">
+    <div class="bot-dot" id="sidebarDot"></div>
+    <div class="bot-name">Bybit USDT Bot</div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-item"><span>&#9776;</span> My bots (12) <span class="caret">&#9662;</span></div>
+    <div class="sidebar-item"><span>&#128193;</span> My library</div>
+    <div class="sidebar-item"><span>&#128722;</span> Marketplace <span class="caret">&#9662;</span></div>
+    <div class="sidebar-item"><span>&#128200;</span> Charts</div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-item"><span>&#128101;</span> Social</div>
+    <div class="sidebar-item"><span>&#127942;</span> Tournaments</div>
+    <div class="sidebar-item"><span>&#128172;</span> Support</div>
+  </nav>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="hamburger">&#9776;</span>
+      <div class="topbar-logo">CRYPTOH<span>O</span>PPER</div>
+    </div>
+    <div class="topbar-right">
+      <span class="badge lifetime">&#9733; LIFETIME</span>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active">Dashboard</div>
+    <div class="tab">Configuration</div>
+    <div class="tab">Trade history</div>
+    <div class="tab">Backtesting</div>
+    <div class="tab">Statistics</div>
+    <div class="tab" id="healthTab">Bot Health <span class="tab-dot" id="tabDot"></span></div>
+  </div>
+
+  <!-- BOT NAME ROW -->
+  <div style="padding:14px 20px 0;display:flex;align-items:center;gap:8px">
+    <h2 style="font-size:18px;font-weight:700">Bybit USDT Bot</h2>
+    <span style="background:var(--accent);color:#fff;font-size:10px;padding:2px 8px;border-radius:3px;font-weight:600">Simulator</span>
+  </div>
+
+  <!-- HEALTH BAR -->
+  <div style="padding:8px 20px 0">
+    <div class="health-bar" id="healthBar" onclick="openPanel()">
+      <div class="bar-dot" id="barDot"></div>
+      <span class="bar-label">Bot Health</span>
+      <span class="bar-status" id="barStatus"></span>
+      <a class="bar-view" href="javascript:void(0)">View details &rarr;</a>
+    </div>
+  </div>
+
+  <!-- DASHBOARD CONTENT -->
+  <div class="dashboard">
+    <div class="left-col">
+      <!-- OPEN ORDERS -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Open Orders</h3>
+          <div class="card-actions"><span>&#8635;</span> <span>&minus;</span> <span>&times;</span></div>
+        </div>
+        <div class="card-body empty">No current active/open orders placed by Cryptohopper.</div>
+      </div>
+
+      <!-- OPEN POSITIONS -->
+      <div class="card" style="margin-top:16px">
+        <div class="positions-tabs">
+          <div class="positions-tab active">Open Positions &#8635;</div>
+          <div class="positions-tab">Short Positions</div>
+          <div class="positions-tab">Reserved Funds</div>
+        </div>
+        <div style="padding:8px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)">
+          <span style="font-size:12px;color:var(--text-muted)">These are your current open positions.</span>
+          <span style="font-size:12px;color:var(--text-muted)">&#9745; Market orders &nbsp; Bulk actions &#9662;</span>
+        </div>
+        <div class="table-header">
+          <span>#</span><span>&#9744;</span><span>Currency</span><span>Amount</span><span>Cost</span><span>Result</span><span>Age</span><span>Action</span>
+        </div>
+        <div class="table-empty">You do not have any open positions (yet).</div>
+      </div>
+
+      <!-- SUMMARY -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-header">
+          <h3>Summary Open Positions</h3>
+          <div class="card-actions"><span>&#8635;</span> <span>&minus;</span> <span>&times;</span></div>
+        </div>
+        <div class="summary-title">Totals current positions</div>
+        <div class="summary-grid">
+          <div><div class="sg-label">Cost</div><div class="sg-value">0.00</div></div>
+          <div><div class="sg-label">Result</div><div class="sg-value green">0.00%</div></div>
+          <div><div class="sg-label">Age</div><div class="sg-value">N/A</div></div>
+          <div><div class="sg-label">Positions</div><div class="sg-value">0</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="right-col">
+      <!-- ACTIVITY -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Activity</h3>
+          <div class="card-actions"><span>&minus;</span> <span>&times;</span></div>
+        </div>
+        <div class="card-body">
+          <div class="stat-row">
+            <div class="stat-icon" style="background:#e0f2fe">&#9881;</div>
+            <div>
+              <div class="stat-label">Triggers</div>
+              <div style="font-size:13px;font-weight:600">Checking all triggers</div>
+              <div class="stat-sub">04/03/2026 10:56:02 AM</div>
+            </div>
+          </div>
+          <div class="stat-row">
+            <div class="stat-icon" style="background:#dbeafe">&#128179;</div>
+            <div>
+              <div class="stat-label">Last Activity</div>
+              <div style="font-size:13px;font-weight:600">Balances</div>
+              <div class="stat-sub">04/03/2026 10:50:57 AM</div>
+            </div>
+          </div>
+          <div style="padding:8px 0;text-align:center">
+            <a href="#" style="font-size:12px;color:var(--accent);text-decoration:none">&#128197; Timetable</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATS -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-header">
+          <h3>Stats</h3>
+          <div class="card-actions"><span>&minus;</span> <span>&times;</span></div>
+        </div>
+        <div class="card-body">
+          <div class="stat-row">
+            <div class="stat-icon" style="background:#fef2f2">&#128200;</div>
+            <div>
+              <div class="stat-label">Current Profit</div>
+              <div class="stat-value">-3072.64171359 USDT (-14.81%)</div>
+              <div class="stat-links"><a href="#">reset</a> <a href="#">info</a></div>
+            </div>
+          </div>
+          <div class="stat-row">
+            <div class="stat-icon" style="background:#e0f2fe">&#128179;</div>
+            <div>
+              <div class="stat-label">Total USDT in Assets on Exchange</div>
+              <div class="stat-value teal">17,671.08541798 (-14.81%)</div>
+              <div class="stat-sub">Start balance: 20,743.72713157</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- PANEL OVERLAY -->
+<div class="panel-overlay" id="panelOverlay" onclick="closePanel()"></div>
+
+<!-- SLIDE-IN PANEL -->
+<div class="panel" id="panel">
+  <div class="panel-header" id="panelHeader">
+    <div class="panel-header-left">
+      <div class="panel-bot-name">Bybit USDT Bot</div>
+      <div class="panel-status">
+        <div class="p-dot" id="panelDot"></div>
+        <div class="p-label" id="panelLabel"></div>
+      </div>
+    </div>
+    <button class="panel-close" onclick="closePanel()">&times;</button>
+  </div>
+
+  <!-- FIRST TRADE BANNER (only for critical) -->
+  <div class="first-trade-banner" id="firstTradeBanner" style="display:none">
+    <span class="ftb-icon">&#9888;</span>
+    <span class="ftb-text" id="ftbText">Fix this first to place your first trade</span>
+  </div>
+
+  <div class="panel-summary" id="panelSummary"></div>
+
+  <div class="panel-scroll" id="panelScroll"></div>
+
+  <div class="panel-footer">
+    <div class="ignored-toggle" id="ignoredToggle" onclick="toggleIgnored()" style="display:none">
+      <span id="ignoredLabel">Ignored suggestions (0)</span>
+      <span class="caret">&#9662;</span>
+    </div>
+    <div class="ignored-section" id="ignoredSection"></div>
+    <div class="panel-timestamp">Last checked: just now</div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+<script>
+// ---- STATE DATA ----
+const states = {
+  critical: {
+    color: '#EF4444',
+    bg: '#FEF2F2',
+    barStatus: '2 critical issues',
+    panelLabel: '2 Critical Issues',
+    severity: 'critical',
+    summary: "Your bot isn't ready to trade yet \u2014 no strategy or signals are configured. Fix this first to place your first trade.",
+    firstTrade: 'No buy trigger configured \u2014 set up a strategy or subscribe to signals',
+    showFirstTrade: true,
+    issues: [
+      { id:'CH-07', severity:'critical', title:'No buy trigger configured', desc:'Your bot has no strategy and no signal subscriptions. It has no way to decide when to buy.', actions:[{label:'Go to Strategy Settings',type:'primary'}] },
+      { id:'CH-08', severity:'critical', title:'No sell conditions configured', desc:'Your bot has no conditions to close positions. Trades that open will stay open indefinitely unless closed manually.', actions:[{label:'Go to Sell Settings',type:'primary'}] },
+      { id:'WA-05', severity:'warning', title:'Take profit may not cover exchange fees', desc:'Your take profit is set to 0.15%. Most exchanges charge 0.1\u20130.2% per trade. You might consider whether this covers your trading costs.', actions:[{label:'Go to Sell Settings',type:'primary'}], dismissable: true },
+      { id:'SU-05', severity:'suggestion', title:'No Triggers configured', desc:'Triggers can automatically adjust your bot\u2019s behavior based on market conditions \u2014 for example, pausing buying when a major asset drops sharply.', actions:[{label:'Go to Triggers',type:'primary'},{label:'View examples',type:'secondary'}], dismissable: true }
+    ]
+  },
+  warning: {
+    color: '#F59E0B',
+    bg: '#FFFBEB',
+    barStatus: '2 warnings',
+    panelLabel: '2 Warnings',
+    severity: 'warning',
+    summary: 'Your bot can trade, but your take profit is set very high without a fallback sell condition. Addressing this might improve reliability.',
+    showFirstTrade: false,
+    issues: [
+      { id:'WA-04', severity:'warning', title:'Take profit may be too high to trigger', desc:'Your take profit is set to 25% with no trailing stop-loss or stop-loss. If a position doesn\u2019t reach this target, it will stay open indefinitely.', actions:[{label:'Go to Sell Settings',type:'primary'}] },
+      { id:'WA-01', severity:'warning', title:'Buying is disabled', desc:'Your bot can sell existing positions but won\u2019t open any new trades.', actions:[{label:'Enable buying',type:'inline-fix'}] },
+      { id:'SU-01', severity:'suggestion', title:'Consider adding a Trailing Stop-Loss', desc:'Your take profit is set to 25%. If a position climbs toward that target and then reverses, a Trailing Stop-Loss could lock in gains before the reversal.', actions:[{label:'Go to Sell Settings \u2192 TSL',type:'primary'}], dismissable: true },
+      { id:'SU-04', severity:'suggestion', title:'Your currency list is relatively short', desc:'You have 8 currencies configured. A broader selection gives your strategy or signals more opportunities to find entries.', actions:[{label:'Go to Coins & Amounts',type:'primary'}], dismissable: true }
+    ]
+  },
+  suggestion: {
+    color: '#3B82F6',
+    bg: '#EFF6FF',
+    barStatus: '2 suggestions',
+    panelLabel: '2 Suggestions',
+    severity: 'suggestion',
+    summary: 'Your bot is configured correctly and ready to trade. There are 2 suggestions that might be worth a look.',
+    showFirstTrade: false,
+    issues: [
+      { id:'SU-05', severity:'suggestion', title:'No Triggers configured', desc:'Triggers can automatically adjust your bot\u2019s behavior based on market conditions \u2014 for example, pausing buying when a major asset drops sharply.', actions:[{label:'Go to Triggers',type:'primary'},{label:'View examples',type:'secondary'}], dismissable: true },
+      { id:'SU-06', severity:'suggestion', title:'Trade notifications are off', desc:'You won\u2019t be notified when your bot trades or encounters an issue. Consider enabling at least error notifications.', actions:[{label:'Go to Notifications',type:'primary'}], dismissable: true }
+    ]
+  },
+  healthy: {
+    color: '#10B981',
+    bg: '#F0FDF4',
+    barStatus: 'Healthy',
+    panelLabel: 'Healthy',
+    severity: 'healthy',
+    summary: 'Your bot is set up correctly and actively scanning the market. No issues detected.',
+    showFirstTrade: false,
+    issues: []
+  }
+};
+
+let currentState = 'critical';
+let dismissed = {};
+let panelOpen = false;
+
+// ---- FUNCTIONS ----
+function switchState(state) {
+  currentState = state;
+  dismissed = {};
+  document.querySelectorAll('.state-btn').forEach(b => b.classList.toggle('active', b.dataset.state === state));
+  updateAll();
+}
+
+function updateAll() {
+  const s = states[currentState];
+  // Bar
+  const bar = document.getElementById('healthBar');
+  bar.dataset.severity = s.severity;
+  document.getElementById('barDot').style.background = s.color;
+  document.getElementById('barStatus').textContent = '\u00B7 ' + s.barStatus;
+  // Sidebar dot
+  document.getElementById('sidebarDot').style.background = s.color;
+  document.getElementById('sidebarDot').style.borderColor = s.color;
+  // Tab dot
+  document.getElementById('tabDot').style.background = s.color;
+  // Panel
+  document.getElementById('panelHeader').dataset.severity = s.severity;
+  document.getElementById('panelDot').style.background = s.color;
+  document.getElementById('panelLabel').textContent = s.panelLabel;
+  document.getElementById('panelSummary').textContent = s.summary;
+  // First trade banner
+  const ftb = document.getElementById('firstTradeBanner');
+  ftb.style.display = s.showFirstTrade ? 'flex' : 'none';
+  if (s.showFirstTrade) document.getElementById('ftbText').textContent = s.firstTrade;
+  // Issues
+  renderIssues();
+}
+
+function renderIssues() {
+  const s = states[currentState];
+  const scroll = document.getElementById('panelScroll');
+  const activeIssues = s.issues.filter(i => !dismissed[i.id]);
+
+  if (s.severity === 'healthy' && activeIssues.length === 0) {
+    scroll.innerHTML = '<div class="healthy-state"><div class="healthy-icon">\u2713</div><div class="healthy-title">Everything looks good</div><div class="healthy-sub">Your bot is configured correctly and actively trading.</div></div>';
+    updateIgnored();
+    return;
+  }
+
+  if (activeIssues.length === 0 && s.severity !== 'healthy') {
+    scroll.innerHTML = '<div class="healthy-state"><div class="healthy-icon">\u2713</div><div class="healthy-title">All issues addressed</div><div class="healthy-sub">Nice work! You can restore dismissed items below.</div></div>';
+    updateIgnored();
+    return;
+  }
+
+  const grouped = { critical: [], warning: [], suggestion: [] };
+  activeIssues.forEach(i => grouped[i.severity].push(i));
+
+  let html = '';
+  ['critical','warning','suggestion'].forEach(sev => {
+    if (grouped[sev].length === 0) return;
+    const labels = { critical: 'Critical', warning: 'Warnings', suggestion: 'Suggestions' };
+    html += '<div class="panel-section-header">' + labels[sev] + ' (' + grouped[sev].length + ')</div>';
+    grouped[sev].forEach(issue => {
+      html += '<div class="issue-card" id="card-' + issue.id + '">';
+      html += '<div class="issue-top"><div class="issue-dot ' + issue.severity + '"></div><div class="issue-title">' + issue.title + '</div></div>';
+      html += '<div class="issue-desc">' + issue.desc + '</div>';
+      html += '<div class="issue-actions">';
+      issue.actions.forEach(a => {
+        html += '<button class="issue-btn ' + a.type + '" onclick="showToast(\'Navigating to settings...\')">' + a.label + '</button>';
+      });
+      if (issue.dismissable) {
+        html += '<span class="dismiss-link" onclick="dismissIssue(\'' + issue.id + '\')">Not relevant for me</span>';
+      }
+      html += '</div></div>';
+    });
+  });
+
+  scroll.innerHTML = html;
+  updateIgnored();
+}
+
+function dismissIssue(id) {
+  const card = document.getElementById('card-' + id);
+  if (card) {
+    card.classList.add('dismissing');
+    setTimeout(() => {
+      dismissed[id] = true;
+      renderIssues();
+      updateBarCount();
+    }, 300);
+  }
+}
+
+function restoreIssue(id) {
+  delete dismissed[id];
+  renderIssues();
+  updateBarCount();
+}
+
+function updateBarCount() {
+  const s = states[currentState];
+  const active = s.issues.filter(i => !dismissed[i.id]);
+  const criticals = active.filter(i => i.severity === 'critical').length;
+  const warnings = active.filter(i => i.severity === 'warning').length;
+  const suggestions = active.filter(i => i.severity === 'suggestion').length;
+
+  let text = '';
+  if (criticals > 0) text = criticals + ' critical issue' + (criticals>1?'s':'');
+  else if (warnings > 0) text = warnings + ' warning' + (warnings>1?'s':'');
+  else if (suggestions > 0) text = suggestions + ' suggestion' + (suggestions>1?'s':'');
+  else text = 'Healthy';
+
+  document.getElementById('barStatus').textContent = '\u00B7 ' + text;
+}
+
+function updateIgnored() {
+  const s = states[currentState];
+  const ignoredItems = s.issues.filter(i => dismissed[i.id]);
+  const toggle = document.getElementById('ignoredToggle');
+  const section = document.getElementById('ignoredSection');
+
+  if (ignoredItems.length === 0) {
+    toggle.style.display = 'none';
+    section.innerHTML = '';
+    section.classList.remove('open');
+    return;
+  }
+
+  toggle.style.display = 'flex';
+  document.getElementById('ignoredLabel').textContent = 'Ignored suggestions (' + ignoredItems.length + ')';
+
+  let html = '';
+  ignoredItems.forEach(i => {
+    html += '<div class="ignored-card"><span>' + i.title + '</span><span class="restore-btn" onclick="restoreIssue(\'' + i.id + '\')">Restore</span></div>';
+  });
+  section.innerHTML = html;
+}
+
+function toggleIgnored() {
+  const toggle = document.getElementById('ignoredToggle');
+  const section = document.getElementById('ignoredSection');
+  toggle.classList.toggle('open');
+  section.classList.toggle('open');
+}
+
+function openPanel() {
+  panelOpen = true;
+  document.getElementById('panel').classList.add('open');
+  document.getElementById('panelOverlay').classList.add('open');
+}
+
+function closePanel() {
+  panelOpen = false;
+  document.getElementById('panel').classList.remove('open');
+  document.getElementById('panelOverlay').classList.remove('open');
+}
+
+function togglePanel() {
+  if (panelOpen) closePanel();
+  else openPanel();
+}
+
+function simulateSave() {
+  showToast('Saving configuration...');
+  setTimeout(() => {
+    showToast('Configuration saved \u2014 checking Bot Health...');
+    setTimeout(() => {
+      openPanel();
+      showToast('Bot Health updated');
+    }, 1200);
+  }, 800);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// INIT
+updateAll();
+</script>
+</body>
+</html>
